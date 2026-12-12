@@ -1167,6 +1167,10 @@ try {
 
     // 6. Guardar / Reabastecer / Editar producto desde el Drawer con persistencia de modo y edición directa de Stock Total
     function setupDrawerForm() {
+      const drawerPanel = document.getElementById("drawer-panel");
+      if (!drawerPanel || drawerPanel.dataset.formInitialized === "true") return;
+      drawerPanel.dataset.formInitialized = "true";
+
       const btnSave = document.getElementById("btn-save-drawer");
       const costInput = document.getElementById("drawer-cost") as HTMLInputElement | null;
       const priceInput = document.getElementById("drawer-price") as HTMLInputElement | null;
@@ -1192,6 +1196,7 @@ try {
       const stockAddInput = document.getElementById("drawer-stock-add") as HTMLInputElement | null;
 
       let existingProduct: any = null;
+      let isSavingProduct = false;
 
       // Restablecer modo normal de creación
       function resetExistingMode() {
@@ -1324,6 +1329,13 @@ try {
         }
       });
 
+      // Si el usuario edita directamente el stock total, limpiar el campo de suma rápida
+      stockInput?.addEventListener("input", () => {
+        if (stockAddInput && stockAddInput.value !== "") {
+          stockAddInput.value = "";
+        }
+      });
+
       // Exponer apertura en modo edición/actualización por ID para las acciones de la tabla
       (window as any).openEditProductDrawer = async function(productId: string) {
         if (!productId) return;
@@ -1430,8 +1442,7 @@ try {
 
       // PREVENCIÓN DE BUGS DE CLIC:
       // Cualquier clic dentro de drawer-panel no debe propagarse al backdrop
-      const drawerPanel = document.getElementById("drawer-panel");
-      drawerPanel?.addEventListener("click", (e) => {
+      drawerPanel.addEventListener("click", (e) => {
         e.stopPropagation();
       });
 
@@ -1458,6 +1469,8 @@ try {
 
       if (btnSave) {
         btnSave.addEventListener("click", async () => {
+          if (isSavingProduct) return;
+
           const isExisting = Boolean(existingProduct);
           const id = existingProduct?.id || null;
           const nombre = nameInput?.value.trim() || existingProduct?.nombre;
@@ -1465,8 +1478,15 @@ try {
           const categoria_id = catSelect?.value || existingProduct?.categoria_id;
           const precio_compra = Number(costInput?.value) || 0;
           const precio_venta = Number(priceInput?.value) || 0;
-          const stock_total = isExisting ? (Number(stockInput?.value) || 0) : undefined;
-          const stock_inicial = isExisting ? 0 : (Number(stockInput?.value) || 0);
+          const rawStockStr = stockInput?.value?.trim() ?? "";
+          const parsedStock = rawStockStr === "" ? NaN : Number(rawStockStr);
+          if (isNaN(parsedStock) || parsedStock < 0) {
+            alert("Por favor ingrese una cantidad de stock válida (mayor o igual a 0).");
+            stockInput?.focus();
+            return;
+          }
+          const stock_total = isExisting ? parsedStock : undefined;
+          const stock_inicial = isExisting ? 0 : parsedStock;
           const stock_minimo = Number(minInput?.value) || 5;
           const ubicacion = locInput?.value.trim() || existingProduct?.ubicacion || "";
           const codigo_barras = eanInput?.value.trim() || existingProduct?.codigo_barras || "";
@@ -1499,6 +1519,7 @@ try {
           }
 
           try {
+            isSavingProduct = true;
             btnSave.setAttribute("disabled", "true");
             btnSave.innerHTML = `<span class="material-symbols-outlined text-[18px] animate-spin">sync</span><span>Guardando...</span>`;
 
@@ -1549,6 +1570,7 @@ try {
             console.error("Error al registrar producto:", err);
             alert("Error al conectar con el servidor.");
           } finally {
+            isSavingProduct = false;
             btnSave.removeAttribute("disabled");
             if (!existingProduct) {
               btnSave.innerHTML = `<span class="material-symbols-outlined text-[18px]">save</span><span>Guardar Producto</span>`;
@@ -1563,6 +1585,8 @@ try {
     // 7. Configuración de filtros reactivos
     function setupFilters() {
       const searchInput = document.getElementById("inventory-search") as HTMLInputElement | null;
+      if (searchInput && searchInput.dataset.filtersInitialized === "true") return;
+      if (searchInput) searchInput.dataset.filtersInitialized = "true";
       const sortSelect = document.getElementById("filter-sort") as HTMLSelectElement | null;
       const statusSelect = document.getElementById("filter-status") as HTMLSelectElement | null;
       const pageSizeSelect = document.getElementById("inventory-page-size") as HTMLSelectElement | null;
@@ -1613,8 +1637,12 @@ try {
       });
     }
 
-    // Inicializar eventos y micro-interacciones de inventario
+    // Inicializar eventos y micro-interacciones de inventario (una sola vez por DOM montado)
     function setupInventory() {
+      const appContent = document.getElementById("app-content");
+      if (!appContent || appContent.dataset.invInitialized === "true") return;
+      appContent.dataset.invInitialized = "true";
+
       initInventoryAnimations();
       setupDrawerForm();
       setupFilters();

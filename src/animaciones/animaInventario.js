@@ -119,6 +119,10 @@ export function showInventoryToast(message, type = "success") {
 export function initInventoryAnimations() {
   if (typeof window === "undefined") return;
 
+  const drawerBackdropCheck = document.getElementById("drawer-backdrop");
+  if (drawerBackdropCheck && drawerBackdropCheck.dataset.animInitialized === "true") return;
+  if (drawerBackdropCheck) drawerBackdropCheck.dataset.animInitialized = "true";
+
   // 1. Limpieza de transformaciones residuales sin forzar opacidad a 0
   const kpiCards = document.querySelectorAll(".inv-kpi-card");
   gsap.set(kpiCards, { opacity: 1, clearProps: "transform" });
