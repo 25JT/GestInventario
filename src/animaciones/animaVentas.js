@@ -223,7 +223,7 @@ export function addProductToTicket(name, price, sku, category = "Producto", id =
 
     const newRow = document.createElement("div");
     newRow.className =
-      "cart-row flex items-center justify-between p-2 sm:p-2.5 rounded-xl bg-surface hover:bg-surface-container transition-colors border border-surface-container/50";
+      "cart-row flex flex-col gap-2 p-2.5 rounded-xl bg-surface hover:bg-surface-container transition-colors border border-surface-container/50";
     newRow.setAttribute("data-id", id || "");
     newRow.setAttribute("data-sku", sku || "");
     newRow.setAttribute("data-tipo", tipo || (isServicio ? "SERVICIO" : "FISICO"));
@@ -232,32 +232,34 @@ export function addProductToTicket(name, price, sku, category = "Producto", id =
     newRow.setAttribute("data-name", name);
 
     newRow.innerHTML = `
-      <div class="flex flex-col min-w-0 flex-1 pr-2">
-        <div class="flex items-center gap-1.5">
-          <span class="cart-item-title text-[13px] font-semibold text-on-surface truncate">${name}</span>
-          <span class="text-[10px] px-1.5 py-0.2 rounded font-semibold ${
+      <div class="flex items-start justify-between gap-2">
+        <div class="flex items-start gap-1.5 min-w-0 flex-1">
+          <span class="cart-item-title text-[13px] font-semibold text-on-surface leading-snug break-words">${name}</span>
+          <span class="text-[10px] px-1.5 py-0.5 rounded font-semibold mt-0.5 ${
             isServicio ? "bg-secondary-fixed text-on-secondary-fixed" : "bg-surface-container text-on-surface-variant"
           } shrink-0">${isServicio ? "Serv" : "Prod"}</span>
         </div>
-        <span class="text-[11px] text-on-surface-variant">${formatCOP(numericPrice)} c/u &bull; SKU: ${sku || "N/A"}</span>
-      </div>
-      <div class="flex items-center gap-2 shrink-0">
-        <div class="flex items-center bg-surface-container-lowest rounded-lg p-0.5 shadow-2xs border border-surface-container">
-          <button type="button" class="btn-qty-minus w-6 h-6 flex items-center justify-center text-on-surface-variant hover:text-on-surface rounded font-bold hover:bg-surface-container transition-colors cursor-pointer select-none">-</button>
-          <input
-            type="number"
-            min="1"
-            max="${isServicio ? 9999 : numStock}"
-            value="1"
-            class="item-qty w-9 h-6 text-center text-[13px] font-bold text-on-surface bg-transparent border-0 focus:outline-none focus:bg-surface-container/40 rounded p-0 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none cursor-text"
-            title="Ingresa cantidad (máx. ${isServicio ? 'Ilimitado' : numStock})"
-          />
-          <button type="button" class="btn-qty-plus w-6 h-6 flex items-center justify-center text-on-surface-variant hover:text-on-surface rounded font-bold hover:bg-surface-container transition-colors cursor-pointer select-none">+</button>
-        </div>
-        <span class="item-total text-[13px] font-bold text-on-surface w-20 text-right">${formatCOP(numericPrice)}</span>
-        <button type="button" class="btn-remove-item p-1 text-on-surface-variant hover:text-error rounded-lg hover:bg-error-container/40 transition-colors cursor-pointer" title="Remover producto">
+        <button type="button" class="btn-remove-item p-1 -mt-0.5 -mr-0.5 text-on-surface-variant hover:text-error rounded-lg hover:bg-error-container/40 transition-colors cursor-pointer shrink-0" title="Remover producto">
           <span class="material-symbols-outlined text-[16px]">close</span>
         </button>
+      </div>
+      <div class="flex items-center justify-between gap-2">
+        <span class="text-[11px] text-on-surface-variant leading-tight">${formatCOP(numericPrice)} c/u &bull; SKU: ${sku || "N/A"}</span>
+        <div class="flex items-center gap-2 shrink-0">
+          <div class="flex items-center bg-surface-container-lowest rounded-lg p-0.5 shadow-2xs border border-surface-container">
+            <button type="button" class="btn-qty-minus w-6 h-6 flex items-center justify-center text-on-surface-variant hover:text-on-surface rounded font-bold hover:bg-surface-container transition-colors cursor-pointer select-none">-</button>
+            <input
+              type="number"
+              min="1"
+              max="${isServicio ? 9999 : numStock}"
+              value="1"
+              class="item-qty w-9 h-6 text-center text-[13px] font-bold text-on-surface bg-transparent border-0 focus:outline-none focus:bg-surface-container/40 rounded p-0 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none cursor-text"
+              title="Ingresa cantidad (máx. ${isServicio ? 'Ilimitado' : numStock})"
+            />
+            <button type="button" class="btn-qty-plus w-6 h-6 flex items-center justify-center text-on-surface-variant hover:text-on-surface rounded font-bold hover:bg-surface-container transition-colors cursor-pointer select-none">+</button>
+          </div>
+          <span class="item-total text-[13px] font-bold text-on-surface min-w-[70px] text-right tabular-nums">${formatCOP(numericPrice)}</span>
+        </div>
       </div>
     `;
 
