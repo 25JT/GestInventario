@@ -77,14 +77,14 @@ export function getBackendUrl() {
       checkLocalServerHealth();
     } else {
       // Producción en la nube
-      url = "https://serverpapeleria.netlify.app";
+      url = "https://prismatic-banoffee-f68c5e.netlify.app";
     }
     return url;
   }
 
   // En SSR / tiempo de compilación (Astro build)
   if (typeof process !== "undefined" && process.env?.NETLIFY) {
-    return "https://serverpapeleria.netlify.app";
+    return "https://prismatic-banoffee-f68c5e.netlify.app";
   }
   return "http://localhost:3000";
 }
