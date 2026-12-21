@@ -2056,8 +2056,12 @@ const transactions = initialData?.transactions || [];
       });
     }
 
-    // Inicializar carga de datos y animaciones GSAP
+    // Inicializar carga de datos y animaciones GSAP (una sola vez por DOM montado)
     function setupDash() {
+      const appContent = document.getElementById("app-content");
+      if (!appContent || appContent.dataset.dashInitialized === "true") return;
+      appContent.dataset.dashInitialized = "true";
+
       loadSessionData();
       const isCajero = applyRoleRestrictions();
       initDashboardAnimations();
