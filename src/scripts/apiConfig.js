@@ -97,6 +97,59 @@ export function getApiUrl() {
 export const BackendUrl = getBackendUrl();
 export const Ruta = getApiUrl();
 
+// Interceptor global de fetch: adjunta automáticamente el token JWT en cada petición al backend
+if (typeof window !== "undefined" && !window.__authFetchPatched) {
+  window.__authFetchPatched = true;
+  const originalFetch = window.fetch.bind(window);
+
+  window.fetch = async (input, init = {}) => {
+    const urlStr = typeof input === "string" ? input : input?.url || "";
+    const backendBase = getBackendUrl();
+    const isBackendCall =
+      urlStr.startsWith(backendBase) ||
+      urlStr.startsWith("http://localhost:3000") ||
+      urlStr.startsWith("/api/");
+
+    let nextInit = init;
+    if (isBackendCall) {
+      const token =
+        localStorage.getItem("stock_auth_token") ||
+        sessionStorage.getItem("stock_auth_token");
+      if (token) {
+        const headers = new Headers(init?.headers || (input instanceof Request ? input.headers : undefined));
+        if (!headers.has("Authorization")) {
+          headers.set("Authorization", `Bearer ${token}`);
+        }
+        nextInit = { ...init, headers };
+      }
+    }
+
+    const response = await originalFetch(input, nextInit);
+
+    // Si el servidor rechaza el token (401) fuera de las rutas de login/registro, invalidar sesión
+    if (
+      isBackendCall &&
+      response.status === 401 &&
+      !urlStr.includes("/api/auth/login") &&
+      !urlStr.includes("/api/auth/register") &&
+      !urlStr.includes("/api/auth/validate-token")
+    ) {
+      const currentPath = window.location.pathname.toLowerCase().replace(/\/$/, "");
+      const isPublic = currentPath === "" || currentPath === "/" || currentPath.includes("primer-acceso");
+      if (!isPublic) {
+        localStorage.removeItem("stock_auth_token");
+        localStorage.removeItem("stock_auth_user");
+        localStorage.removeItem("stock_auth_issued_at");
+        sessionStorage.removeItem("stock_auth_token");
+        sessionStorage.removeItem("stock_auth_user");
+        window.location.href = "/";
+      }
+    }
+
+    return response;
+  };
+}
+
 // Registrar listener en Astro Transitions y carga de ventana
 if (typeof document !== "undefined") {
   document.addEventListener("astro:page-load", () => {

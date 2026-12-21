@@ -1,5 +1,61 @@
 import gsap from "gsap";
-import { verificarYRefrescarSesion, cerrarSesion } from "../scripts/login.js";
+import { verificarYRefrescarSesion, cerrarSesion, API_BASE_URL } from "../scripts/login.js";
+
+/**
+ * Decodifica el payload de un JWT sin confiar en localStorage.stock_auth_user
+ */
+function decodeJwtPayload(token) {
+  try {
+    if (!token || typeof token !== "string") return null;
+    const parts = token.split(".");
+    if (parts.length !== 3) return null;
+    const base64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
+    const jsonStr = decodeURIComponent(
+      atob(base64)
+        .split("")
+        .map((c) => "%" + ("00" + c.charCodeAt(0).toString(16)).slice(-2))
+        .join("")
+    );
+    return JSON.parse(jsonStr);
+  } catch (e) {
+    return null;
+  }
+}
+
+function applySidebarAndRouteAccess(user) {
+  if (!user) return;
+  const rawRol = String(user.rol || "CAJERO").toUpperCase();
+  const isSuperAdmin = rawRol === "JEFE_ADMIN" || rawRol === "ADMIN";
+  const isCajero = rawRol === "CAJERO" || rawRol === "VENDEDOR" || rawRol === "POS";
+
+  document.querySelectorAll("#main-sidebar nav a[data-path]").forEach((link) => {
+    const path = link.getAttribute("data-path");
+    let visible = true;
+    if (path === "usuarios" && !isSuperAdmin) visible = false;
+    if (path === "historial" && !isSuperAdmin) visible = false;
+    if (path === "gastos" && isCajero) visible = false;
+    if (path === "inventario" && isCajero) visible = false;
+    if (path === "servicios" && isCajero) visible = false;
+    link.style.display = visible ? "" : "none";
+  });
+
+  const currentPath = window.location.pathname.toLowerCase().replace(/\/$/, "");
+  if (currentPath.includes("usuariosroles") && !isSuperAdmin) {
+    alert("Acceso denegado: Tu rol no tiene permisos para el módulo de Usuarios y Roles.");
+    window.location.href = "/DashPrincipal";
+  } else if (currentPath.includes("historial") && !isSuperAdmin) {
+    alert("Acceso restringido: El módulo de Historial Financiero y Auditoría es exclusivo para Administradores y Jefes.");
+    window.location.href = isCajero ? "/RegVenta" : "/DashPrincipal";
+  } else if (
+    (currentPath.includes("gastosoperativos") ||
+      currentPath.includes("controldeinventario") ||
+      currentPath.includes("servicios")) &&
+    isCajero
+  ) {
+    alert("Acceso restringido: Tu perfil operativo de Vendedor POS no tiene permisos para este módulo.");
+    window.location.href = "/RegVenta";
+  }
+}
 
 /**
  * Estado del menú lateral
@@ -15,12 +71,31 @@ export function hydrateUserSession() {
   if (typeof window === "undefined") return;
 
   try {
+    const token =
+      localStorage.getItem("stock_auth_token") ||
+      sessionStorage.getItem("stock_auth_token");
     const rawUser =
       localStorage.getItem("stock_auth_user") ||
       sessionStorage.getItem("stock_auth_user");
 
-    if (rawUser) {
+    const currentPath = window.location.pathname.toLowerCase().replace(/\/$/, "");
+    const isPublic = currentPath === "" || currentPath === "/" || currentPath.includes("primer-acceso");
+
+    const jwtPayload = decodeJwtPayload(token);
+
+    if (rawUser && jwtPayload && jwtPayload.id && jwtPayload.rol) {
       const user = JSON.parse(rawUser);
+
+      // Si alguien manipuló stock_auth_user en localStorage, restaurar rol e id reales desde el JWT firmado
+      if (user.rol !== jwtPayload.rol || user.id !== jwtPayload.id) {
+        user.rol = jwtPayload.rol;
+        user.id = jwtPayload.id;
+        user.usuario = jwtPayload.usuario || user.usuario;
+        delete user.roleName;
+        const cleanJson = JSON.stringify(user);
+        if (localStorage.getItem("stock_auth_user")) localStorage.setItem("stock_auth_user", cleanJson);
+        if (sessionStorage.getItem("stock_auth_user")) sessionStorage.setItem("stock_auth_user", cleanJson);
+      }
 
       // Nombre
       const name = (
@@ -87,47 +162,49 @@ export function hydrateUserSession() {
         });
 
       // RBAC: Control de Acceso y Visibilidad de Módulos según Rol
-      const rawRol = String(user.rol || user.role || "CAJERO").toUpperCase();
-      const isSuperAdmin = rawRol === "JEFE_ADMIN" || rawRol === "ADMIN";
-      const isAdministrativo = rawRol === "ADMINISTRATIVO";
-      const isCajero = rawRol === "CAJERO" || rawRol === "VENDEDOR" || rawRol === "POS";
+      applySidebarAndRouteAccess(user);
 
-      // Módulos visibles en el Sidebar:
-      // JEFE_ADMIN: todos ('principal', 'inventario', 'ventas', 'gastos', 'servicios', 'usuarios')
-      // ADMINISTRATIVO: 'principal', 'inventario', 'ventas', 'gastos', 'servicios' (NO 'usuarios')
-      // CAJERO: 'principal', 'ventas' (NO 'inventario', 'gastos', 'servicios', 'usuarios')
-      document.querySelectorAll("#main-sidebar nav a[data-path]").forEach((link) => {
-        const path = link.getAttribute("data-path");
-        let visible = true;
-        if (path === "usuarios" && !isSuperAdmin) {
-          visible = false;
-        }
-        if (path === "historial" && !isSuperAdmin) {
-          visible = false;
-        }
-        if (path === "gastos" && isCajero) {
-          visible = false;
-        }
-        if (path === "inventario" && isCajero) {
-          visible = false;
-        }
-        if (path === "servicios" && isCajero) {
-          visible = false;
-        }
-        link.style.display = visible ? "" : "none";
-      });
+      // Verificación autoritativa contra el servidor (/api/auth/me) en cada carga de página
+      if (!isPublic) {
+        fetch(`${API_BASE_URL}/auth/me`, {
+          headers: { Authorization: `Bearer ${token}` },
+        })
+          .then(async (res) => {
+            if (res.status === 401 || res.status === 403) {
+              cerrarSesion();
+              return;
+            }
+            if (res.ok) {
+              const data = await res.json();
+              if (data?.success && data?.user) {
+                const serverUser = data.user;
+                const serialized = JSON.stringify(serverUser);
+                if (localStorage.getItem("stock_auth_token")) {
+                  localStorage.setItem("stock_auth_user", serialized);
+                }
+                if (sessionStorage.getItem("stock_auth_token")) {
+                  sessionStorage.setItem("stock_auth_user", serialized);
+                }
+                applySidebarAndRouteAccess(serverUser);
+                document
+                  .querySelectorAll("#user-role-badge, #user-display-role, [data-user-role]")
+                  .forEach((el) => {
+                    el.textContent = serverUser.roleName || serverUser.rol;
+                  });
+              }
+            }
+          })
+          .catch(() => {});
+      }
 
-      // Protección de Rutas por Rol en el Cliente
-      const currentPath = window.location.pathname.toLowerCase().replace(/\/$/, "");
-      if (currentPath.includes("usuariosroles") && !isSuperAdmin) {
-        alert("Acceso denegado: Tu rol no tiene permisos para el módulo de Usuarios y Roles.");
-        window.location.href = "/DashPrincipal";
-      } else if (currentPath.includes("historial") && !isSuperAdmin) {
-        alert("Acceso restringido: El módulo de Historial Financiero y Auditoría es exclusivo para Administradores y Jefes.");
-        window.location.href = isCajero ? "/RegVenta" : "/DashPrincipal";
-      } else if ((currentPath.includes("gastosoperativos") || currentPath.includes("controldeinventario") || currentPath.includes("servicios")) && isCajero) {
-        alert("Acceso restringido: Tu perfil operativo de Vendedor POS no tiene permisos para este módulo.");
-        window.location.href = "/RegVenta";
+      // Escuchar manipulación manual de localStorage desde DevTools
+      if (!window.__authStorageWatcher) {
+        window.__authStorageWatcher = true;
+        window.addEventListener("storage", (e) => {
+          if (e.key === "stock_auth_user" || e.key === "stock_auth_token") {
+            hydrateUserSession();
+          }
+        });
       }
 
       // Verificación y rotación automática del token cada 24h
@@ -153,11 +230,9 @@ export function hydrateUserSession() {
         }, 30 * 60 * 1000); // Chequeo periódico cada 30 min
       }
     } else {
-      // Si no hay sesión iniciada y estamos en una página protegida, redirigir a Login
-      const currentPath = window.location.pathname.toLowerCase().replace(/\/$/, "");
-      const isPublic = currentPath === "" || currentPath === "/" || currentPath.includes("primer-acceso");
+      // Si no hay sesión válida y estamos en una página protegida, limpiar y redirigir a Login
       if (!isPublic) {
-        window.location.href = "/";
+        cerrarSesion();
       }
     }
   } catch (err) {
