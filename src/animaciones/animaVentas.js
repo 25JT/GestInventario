@@ -221,6 +221,18 @@ export function addProductToTicket(name, price, sku, category = "Producto", id =
       return;
     }
 
+function escapeHtml(str) {
+  return String(str ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+    const safeName = escapeHtml(name);
+    const safeSku = escapeHtml(sku || "N/A");
+
     const newRow = document.createElement("div");
     newRow.className =
       "cart-row flex flex-col gap-2 p-2.5 rounded-xl bg-surface hover:bg-surface-container transition-colors border border-surface-container/50";
@@ -234,7 +246,7 @@ export function addProductToTicket(name, price, sku, category = "Producto", id =
     newRow.innerHTML = `
       <div class="flex items-start justify-between gap-2">
         <div class="flex items-start gap-1.5 min-w-0 flex-1">
-          <span class="cart-item-title text-[13px] font-semibold text-on-surface leading-snug break-words">${name}</span>
+          <span class="cart-item-title text-[13px] font-semibold text-on-surface leading-snug break-words">${safeName}</span>
           <span class="text-[10px] px-1.5 py-0.5 rounded font-semibold mt-0.5 ${
             isServicio ? "bg-secondary-fixed text-on-secondary-fixed" : "bg-surface-container text-on-surface-variant"
           } shrink-0">${isServicio ? "Serv" : "Prod"}</span>
@@ -244,7 +256,7 @@ export function addProductToTicket(name, price, sku, category = "Producto", id =
         </button>
       </div>
       <div class="flex items-center justify-between gap-2">
-        <span class="text-[11px] text-on-surface-variant leading-tight">${formatCOP(numericPrice)} c/u &bull; SKU: ${sku || "N/A"}</span>
+        <span class="text-[11px] text-on-surface-variant leading-tight">${formatCOP(numericPrice)} c/u &bull; SKU: ${safeSku}</span>
         <div class="flex items-center gap-2 shrink-0">
           <div class="flex items-center bg-surface-container-lowest rounded-lg p-0.5 shadow-2xs border border-surface-container">
             <button type="button" class="btn-qty-minus w-6 h-6 flex items-center justify-center text-on-surface-variant hover:text-on-surface rounded font-bold hover:bg-surface-container transition-colors cursor-pointer select-none">-</button>

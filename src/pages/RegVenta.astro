@@ -778,6 +778,15 @@ import NavBar from "../components/Nav.astro";
         .trim();
     }
 
+    function escapeHtml(str: any) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
     // Alternar entre Vista de Tabla y Vista de Cuadrícula
     (window as any).switchCatalogLayout = function(mode: string) {
       currentCatalogLayout = mode;
@@ -980,14 +989,18 @@ import NavBar from "../components/Nav.astro";
             `;
           }
 
-          const iconName = item.categoria_icono || (isServicio ? "handyman" : "inventory_2");
+          const iconName = escapeHtml(item.categoria_icono || (isServicio ? "handyman" : "inventory_2"));
           const isDisabled = !isServicio && stockNum === 0;
+          const safeId = escapeHtml(item.id);
+          const safeNombre = escapeHtml(item.nombre);
+          const safeSku = escapeHtml(item.sku || "N/A");
+          const safeBarcode = escapeHtml(item.codigo_barras || "");
 
           return `
             <tr
               class="group hover:bg-surface-container-low transition-colors cursor-pointer border-b border-surface-container/30 ${isDisabled ? "opacity-60 bg-surface-container-lowest/50" : ""}"
-              onclick="window.addProductFromCatalog('${item.id}')"
-              title="${isDisabled ? 'Producto sin existencias' : 'Haz clic para agregar al ticket: ' + item.nombre}"
+              onclick="window.addProductFromCatalog('${safeId}')"
+              title="${isDisabled ? 'Producto sin existencias' : 'Haz clic para agregar al ticket: ' + safeNombre}"
             >
               <!-- Artículo / Servicio -->
               <td class="py-2.5 px-3.5">
@@ -996,10 +1009,10 @@ import NavBar from "../components/Nav.astro";
                     <span class="material-symbols-outlined text-[18px]">${iconName}</span>
                   </div>
                   <div class="flex flex-col min-w-0">
-                    <span class="font-bold text-[13px] text-on-surface group-hover:text-primary transition-colors leading-snug">${item.nombre}</span>
+                    <span class="font-bold text-[13px] text-on-surface group-hover:text-primary transition-colors leading-snug">${safeNombre}</span>
                     <div class="flex items-center gap-2 text-[11px] text-on-surface-variant font-mono mt-0.5">
-                      <span>SKU: ${item.sku || "N/A"}</span>
-                      ${item.codigo_barras ? `<span class="text-on-surface-variant/70">&bull; ${item.codigo_barras}</span>` : ""}
+                      <span>SKU: ${safeSku}</span>
+                      ${safeBarcode ? `<span class="text-on-surface-variant/70">&bull; ${safeBarcode}</span>` : ""}
                     </div>
                   </div>
                 </div>
@@ -1060,18 +1073,22 @@ import NavBar from "../components/Nav.astro";
             stockBadge = `<span class="text-[10px] font-bold bg-emerald-100 text-emerald-900 px-2 py-0.5 rounded-md">Stock: ${stockNum}</span>`;
           }
 
-          const iconName = item.categoria_icono || (isServicio ? "handyman" : "inventory_2");
+          const iconName = escapeHtml(item.categoria_icono || (isServicio ? "handyman" : "inventory_2"));
           const isDisabled = !isServicio && stockNum === 0;
+          const safeId = escapeHtml(item.id);
+          const safeCat = escapeHtml(item.categoria || "General");
+          const safeNombre = escapeHtml(item.nombre);
+          const safeSku = escapeHtml(item.sku || "N/A");
 
           return `
             <div
               class="product-item bg-surface-container-lowest rounded-xl p-3 border border-surface-container/60 shadow-xs flex flex-col justify-between group hover:shadow-md hover:border-primary transition-all cursor-pointer ${isDisabled ? "opacity-60" : ""}"
-              onclick="window.addProductFromCatalog('${item.id}')"
+              onclick="window.addProductFromCatalog('${safeId}')"
             >
               <div>
                 <div class="flex items-center justify-between gap-1 mb-2">
                   <span class="text-[10px] font-semibold bg-surface-container px-2 py-0.5 rounded-md text-on-surface truncate">
-                    ${item.categoria}
+                    ${safeCat}
                   </span>
                   ${stockBadge}
                 </div>
@@ -1081,10 +1098,10 @@ import NavBar from "../components/Nav.astro";
                     <span class="material-symbols-outlined text-[20px]">${iconName}</span>
                   </div>
                   <div class="flex flex-col min-w-0">
-                    <h4 class="text-[12.5px] font-bold text-on-surface leading-snug group-hover:text-primary transition-colors line-clamp-2" title="${item.nombre}">
-                      ${item.nombre}
+                    <h4 class="text-[12.5px] font-bold text-on-surface leading-snug group-hover:text-primary transition-colors line-clamp-2" title="${safeNombre}">
+                      ${safeNombre}
                     </h4>
-                    <span class="text-[11px] text-on-surface-variant font-mono mt-0.5">SKU: ${item.sku || "N/A"}</span>
+                    <span class="text-[11px] text-on-surface-variant font-mono mt-0.5">SKU: ${safeSku}</span>
                   </div>
                 </div>
               </div>
@@ -1093,7 +1110,7 @@ import NavBar from "../components/Nav.astro";
                 <span class="text-[14px] text-primary font-bold tracking-tight">${formatCOP(item.precio_venta)}</span>
                 <button
                   class="h-7 px-2.5 rounded-lg bg-primary hover:bg-primary/90 text-on-primary text-[11px] font-semibold flex items-center gap-1 shadow-2xs active:scale-95 transition-all cursor-pointer ${isDisabled ? "opacity-40 pointer-events-none" : ""}"
-                  onclick="window.addProductFromCatalog('${item.id}')"
+                  onclick="window.addProductFromCatalog('${safeId}')"
                   type="button"
                 >
                   <span class="material-symbols-outlined text-[15px]">add</span>

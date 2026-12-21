@@ -17,31 +17,20 @@ const formatCOP = (val: number | string) => {
   }).format(num);
 };
 
-// Carga inicial de datos desde la API
-let initialData: any = null;
-try {
-  const res = await fetch(`${apiUrl}/dashboard?period=mes`, {
-    signal: AbortSignal.timeout(2000),
-  });
-  if (res.ok) {
-    const json = await res.json();
-    if (json.success) initialData = json.data;
-  }
-} catch (e) {
-  // Fallback si el servidor está reiniciando
-}
+// Estado inicial neutral (los datos reales se hidratan en el cliente con token JWT)
+const initialData: any = null;
 
 const kpis = initialData?.kpis || {
-  ventas: { total: 34500, total_formato: "$ 34.500", cantidad: 3 },
-  gastos: { total: 152000, total_formato: "$ 152.000", cantidad: 3 },
+  ventas: { total: 0, total_formato: "$ 0", cantidad: 0 },
+  gastos: { total: 0, total_formato: "$ 0", cantidad: 0 },
   dinero_total: {
-    total: -117500,
-    total_formato: "-$ 117.500",
-    margen_porcentaje: -340.6,
-    es_positivo: false,
+    total: 0,
+    total_formato: "$ 0",
+    margen_porcentaje: 0,
+    es_positivo: true,
   },
   inventario: {
-    total_items: 3,
+    total_items: 0,
     count_urgente: 0,
     count_proximo: 0,
     count_ok: 3,

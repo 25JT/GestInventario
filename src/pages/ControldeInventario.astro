@@ -20,38 +20,10 @@ let initialKpis: any = {
   rotacion_dias: 0,
 };
 
-let initialProducts: any[] = [];
-let initialCategories: any[] = [];
-let totalItemsCount = 0;
-
-try {
-  const [resKpis, resInv, resCat] = await Promise.all([
-    fetch(`${apiUrl}/inventario/kpis`, { signal: AbortSignal.timeout(2000) }),
-    fetch(`${apiUrl}/inventario?limit=500&sort=alpha_asc`, { signal: AbortSignal.timeout(2000) }),
-    fetch(`${apiUrl}/categorias`, { signal: AbortSignal.timeout(2000) }),
-  ]);
-  if (resKpis.ok) {
-    const jsonK = await resKpis.json();
-    if (jsonK.success) initialKpis = jsonK.data;
-  }
-  if (resInv.ok) {
-    const jsonI = await resInv.json();
-    if (jsonI.success) {
-      initialProducts = jsonI.data.items || [];
-      // Ordenar alfabéticamente por nombre
-      initialProducts.sort((a: any, b: any) =>
-        (a.nombre || "").localeCompare(b.nombre || "", "es", { sensitivity: "base" })
-      );
-      totalItemsCount = jsonI.data.total || initialProducts.length;
-    }
-  }
-  if (resCat.ok) {
-    const jsonC = await resCat.json();
-    if (jsonC.success) initialCategories = jsonC.data.categorias || [];
-  }
-} catch (e) {
-  // Manejo silencioso si el backend está reiniciando
-}
+// Estado inicial neutral (los datos reales se cargan en el cliente con token JWT)
+const initialProducts: any[] = [];
+const initialCategories: any[] = [];
+const totalItemsCount = 0;
 ---
 
 <Layout title="Control de Inventario - StockControl Enterprise JR">
@@ -755,6 +727,15 @@ try {
         .trim();
     }
 
+    function escapeHtml(str: any) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
     // Aplica filtros de búsqueda, salud de stock y ordenamiento
     function applyFiltersAndSort(items: any[], search: string, status: string, sort: string) {
       let filtered = [...items];
@@ -1039,19 +1020,27 @@ try {
       tbody.innerHTML = items
         .map((item) => {
           const icon = item.tipo === "FISICO" ? "inventory_2" : item.tipo === "CONSUMIBLE" ? "format_paint" : "build";
+          const safeId = escapeHtml(item.id);
+          const safeSku = escapeHtml(item.sku);
+          const safeBarcode = escapeHtml(item.codigo_barras || "S/C");
+          const safeNombre = escapeHtml(item.nombre);
+          const safeNombreJs = String(item.nombre || "").replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+          const safeTipo = escapeHtml(item.tipo || "Producto físico");
+          const safeCat = escapeHtml(item.categoria || "General");
+          const safeUbic = escapeHtml(item.ubicacion || "Bodega Central");
           return `
             <tr
               class="inventory-row h-12 hover:bg-surface-container-low transition-colors group"
-              data-id="${item.id}"
-              data-category="${item.categoria_id}"
-              data-status="${item.salud_status}"
+              data-id="${safeId}"
+              data-category="${escapeHtml(item.categoria_id)}"
+              data-status="${escapeHtml(item.salud_status)}"
             >
               <td class="px-3 py-2 text-center">
-                <input class="row-checkbox w-4 h-4 rounded text-secondary-container focus:ring-0 cursor-pointer" type="checkbox" value="${item.id}" />
+                <input class="row-checkbox w-4 h-4 rounded text-secondary-container focus:ring-0 cursor-pointer" type="checkbox" value="${safeId}" />
               </td>
               <td class="px-3 py-2 font-semibold text-primary">
-                ${item.sku}
-                <div class="text-[11px] text-on-surface-variant font-normal">${item.codigo_barras || "S/C"}</div>
+                ${safeSku}
+                <div class="text-[11px] text-on-surface-variant font-normal">${safeBarcode}</div>
               </td>
               <td class="px-3 py-2">
                 <div class="flex items-center gap-2.5">
@@ -1059,37 +1048,37 @@ try {
                     <span class="material-symbols-outlined text-[19px]">${icon}</span>
                   </div>
                   <div class="flex flex-col min-w-0">
-                    <span class="font-semibold text-on-surface truncate">${item.nombre}</span>
-                    <span class="text-[11px] text-on-surface-variant truncate">${item.tipo || "Producto físico"}</span>
+                    <span class="font-semibold text-on-surface truncate">${safeNombre}</span>
+                    <span class="text-[11px] text-on-surface-variant truncate">${safeTipo}</span>
                   </div>
                 </div>
               </td>
               <td class="px-3 py-2">
                 <span class="px-2 py-0.5 rounded-lg bg-surface-container text-[11px] text-on-surface font-medium">
-                  ${item.categoria || "General"}
+                  ${safeCat}
                 </span>
               </td>
-              <td class="px-3 py-2 text-right text-on-surface-variant font-medium">${item.precio_compra_formato}</td>
-              <td class="px-3 py-2 text-right text-on-surface font-bold">${item.precio_venta_formato}</td>
+              <td class="px-3 py-2 text-right text-on-surface-variant font-medium">${escapeHtml(item.precio_compra_formato)}</td>
+              <td class="px-3 py-2 text-right text-on-surface font-bold">${escapeHtml(item.precio_venta_formato)}</td>
               <td class="px-3 py-2 text-right">
                 <span class="text-[11px] text-on-tertiary-container font-semibold bg-surface-container-high px-1.5 py-0.5 rounded-lg">
-                  ${item.margen_porcentaje}
+                  ${escapeHtml(item.margen_porcentaje)}
                 </span>
               </td>
               <td class="px-3 py-2 text-center">
                 <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg text-[11px] ${item.badge_class}">
                   <span class="w-1.5 h-1.5 rounded-full ${item.dot_class}"></span>
-                  <span>${item.salud_label}</span>
+                  <span>${escapeHtml(item.salud_label)}</span>
                 </div>
               </td>
-              <td class="px-3 py-2 text-[12px] text-on-surface-variant">${item.ubicacion || "Bodega Central"}</td>
+              <td class="px-3 py-2 text-[12px] text-on-surface-variant">${safeUbic}</td>
               <td class="px-4 py-2 text-right">
                 <div class="flex items-center justify-end gap-1 opacity-80 group-hover:opacity-100 transition-opacity">
                   <button
                     class="p-1 text-on-surface-variant hover:text-secondary-container hover:bg-surface-container rounded-lg cursor-pointer"
                     title="Actualizar Producto"
                     type="button"
-                    onclick="window.openEditProductDrawer && window.openEditProductDrawer('${item.id}')"
+                    onclick="window.openEditProductDrawer && window.openEditProductDrawer('${safeId}')"
                   >
                     <span class="material-symbols-outlined text-[18px]">edit</span>
                   </button>
@@ -1097,7 +1086,7 @@ try {
                     class="p-1 text-on-surface-variant hover:text-error hover:bg-error-container/40 rounded-lg cursor-pointer"
                     title="Eliminar producto"
                     type="button"
-                    onclick="window.deleteProductItem && window.deleteProductItem('${item.id}', '${item.nombre}')"
+                    onclick="window.deleteProductItem && window.deleteProductItem('${safeId}', '${escapeHtml(safeNombreJs)}')"
                   >
                     <span class="material-symbols-outlined text-[18px]">delete</span>
                   </button>
